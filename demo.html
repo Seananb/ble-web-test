@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>啵啵貝 × 王者榮耀 聯動演示</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #0f172a;
+      --border: #26324d;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #8b5cf6;
+      --primary-soft: rgba(139, 92, 246, 0.22);
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.16);
+      --error: #ef4444;
+      --error-soft: rgba(239, 68, 68, 0.16);
+      --radius: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --surface: #ffffff;
+        --surface-2: #f8fafc;
+        --border: #cbd5e1;
+        --fg: #0f172a;
+        --muted: #475569;
+        --primary: #7c3aed;
+        --primary-soft: rgba(124, 58, 237, 0.12);
+        --success: #16a34a;
+        --warning: #d97706;
+        --warning-soft: rgba(217, 119, 6, 0.12);
+        --error: #dc2626;
+        --error-soft: rgba(220, 38, 38, 0.10);
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 0 0 calc(20px + env(safe-area-inset-bottom));
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 14px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sticky mobile header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-title {
+      min-width: 0;
+    }
+
+    .topbar-title h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-sub {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .btn-panic {
+      flex-shrink: 0;
+      min-height: 40px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--error);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn-panic:active { transform: scale(0.96); }
+
+    /* Container */
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .card-pad {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Game canvas */
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #101820;
+    }
+
+    .quick-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .chip-btn {
+      flex: 0 0 auto;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+    }
+
+    .chip-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .chip-btn:active { transform: scale(0.96); }
+
+    /* Telemetry 3-col */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .metric {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      min-width: 0;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-val {
+      margin-top: 2px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    /* Action buttons 2x3 */
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 520px) {
+      .action-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .act-btn {
+      min-height: 46px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .act-btn.danger { border-color: var(--error); color: var(--error); }
+    .act-btn.reward { border-color: var(--primary); color: var(--primary); }
+    .act-btn:active { transform: scale(0.97); }
+
+    /* Channels */
+    .channel {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .orb {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .orb-ring {
+      position: absolute;
+      inset: 3px;
+      border-radius: 999px;
+      border: 2px solid var(--warning);
+      opacity: 0.25;
+    }
+
+    .orb-core {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: var(--warning);
+      opacity: 0.45;
+    }
+
+    .orb.suc .orb-ring { border-color: var(--primary); }
+    .orb.suc .orb-core { background: var(--primary); }
+
+    .orb.lock {
+      border: 1px dashed var(--error);
+      color: var(--error);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .ch-body { flex: 1; min-width: 0; }
+
+    .ch-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    .track {
+      height: 9px;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 80ms linear;
+    }
+
+    .fill.vib { background: var(--warning); }
+    .fill.suc { background: var(--primary); }
+
+    .ch-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Oscilloscope */
+    #scopeCanvas {
+      display: block;
+      width: 100%;
+      height: 145px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* 12-byte BLE Grid: 6x2 on mobile, 12x1 on wider */
+    .pkt-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+    }
+
+    @media (min-width: 580px) {
+      .pkt-grid { grid-template-columns: repeat(12, 1fr); }
+    }
+
+    .byte-box {
+      padding: 6px 2px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .byte-box.mode { background: var(--warning-soft); }
+    .byte-box.lvl { background: var(--primary-soft); border-color: var(--primary); font-weight: 700; }
+    .byte-idx { color: var(--muted); margin-top: 2px; font-size: 11px; }
+
+    .log-box {
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      word-break: break-word;
+    }
+
+    /* Collapsible settings */
+    details.card summary {
+      padding: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    details.card summary::-webkit-details-marker { display: none; }
+
+    .settings-body {
+      padding: 0 12px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 12px;
+    }
+
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      height: 28px;
+      accent-color: var(--primary);
+    }
+
+    .toggle-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .toggle-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .toggle-item input { width: 18px; height: 18px; accent-color: var(--primary); }
+
+    .hint-note {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      padding: 4px 8px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .orb-ring { transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Top Bar -->
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1>啵啵貝 × 王者榮耀 聯動演示</h1>
+      <div class="topbar-sub">
+        <span class="dot" id="statusDot"></span>
+        <span id="stateBadge" class="badge mono">ALIVE</span>
+        <span id="phaseLabel">劇本播放中</span>
+      </div>
+    </div>
+    <button id="btnPanic" type="button" class="btn-panic">■ 急停</button>
+  </header>
+
+  <main class="wrap">
+
+    <!-- Mirror Simulation Card -->
+    <section class="card">
+      <canvas id="gameCanvas" aria-label="模擬王者榮耀投屏與血條辨識畫面"></canvas>
+
+      <div class="quick-bar">
+        <button id="btnAutoPlay" type="button" class="chip-btn active">⏸ 暫停劇本</button>
+        <button id="btnToggleCv" type="button" class="chip-btn active">CV 框：開</button>
+        <button id="btnPhoneVib" type="button" class="chip-btn">📳 手機試震：關</button>
+      </div>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">偵測 HP</div>
+          <div id="readHp" class="metric-val mono">100%</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">飽和度 Sat</div>
+          <div id="readSat" class="metric-val mono">108</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">紅閃 Red</div>
+          <div id="readRed" class="metric-val mono">0.00</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Big Touch Controls -->
+    <section class="card card-pad">
+      <div class="section-head">
+        <span>點按測試遊戲事件</span>
+        <span id="capBadge" class="mono" style="font-size:12px; color:var(--muted); font-weight:500;">6s 降檔保護演示</span>
+      </div>
+      <div class="action-grid">
+        <button type="button" data-action="hit-light" class="act-btn">⚔️ 普通受擊 (−12%)</button>
+        <button type="button" data-action="hit-heavy" class="act-btn">💥 重擊爆發 (−32%)</button>
+        <button type="button" data-action="heal" class="act-btn">💚 補血回春 (+35%)</button>
+        <button type="button" data-action="kill" class="act-btn danger">💀 模擬陣亡灰屏</button>
+        <button type="button" data-action="respawn" class="act-btn">✨ 立即復活</button>
+        <button type="button" data-action="double-kill" class="act-btn reward">🏆 雙殺獎勵脈衝</button>
+      </div>
+      <div id="logLine" class="log-box mono">[系統] 純前端安全模擬（無實體藍牙連線）。Android Chrome 可點上方「手機試震」體驗震動節奏。</div>
+    </section>
+
+    <!-- 3 Channels -->
+    <section class="card card-pad">
+      <div class="section-head">
+        <span>啵啵貝 (SOSEXY) 三通道輸出</span>
+        <span id="outPill" class="badge mono">待機 0%</span>
+      </div>
+
+      <div class="channel">
+        <div class="orb" aria-hidden="true">
+          <div id="vibRing" class="orb-ring"></div>
+          <div id="vibCore" class="orb-core"></div>
+        </div>
+        <div class="ch-body">
+          <div class="ch-top">
+            <span><strong>震動</strong> <span class="mono" style="color:var(--muted);">0x01/0x02</span></span>
+            <span id="vibVal" class="mono" style="font-weight:700;">0%</span>
+          </div>
+          <div class="track"><div id="vibBar" class="fill vib"></div></div>
+          <div id="vibNote" class="ch-note">上限 80%（受傷／低血／死亡主輸出）</div>
+        </div>
+      </div>
+
+      <div class="channel">
+        <div class="orb suc" aria-hidden="true">
+          <div id="sucRing" class="orb-ring"></div>
+          <div id="sucCore" class="orb-core"></div>
+        </div>
+        <div class="ch-body">
+          <div class="ch-top">
+            <span><strong>吮吸</strong> <span class="mono" style="color:var(--muted);">0x07/0x08</span></span>
+            <span id="sucVal" class="mono" style="font-weight:700;">0%</span>
+          </div>
+          <div class="track"><div id="sucBar" class="fill suc"></div></div>
+          <div id="sucNote" class="ch-note">上限 55%（受擊爆發／死亡／雙殺獎勵）</div>
+        </div>
+      </div>
+
+      <div class="channel" style="opacity:0.88;">
+        <div class="orb lock mono" aria-hidden="true">OFF</div>
+        <div class="ch-body">
+          <div class="ch-top">
+            <span><strong>電流</strong> <span class="mono" style="color:var(--muted);">0x03/0x04</span></span>
+            <span class="mono" style="color:var(--error); font-weight:700;">LOCKED 0%</span>
+          </div>
+          <div class="track"><div class="fill" style="width:0%; background:var(--error);"></div></div>
+          <div class="ch-note">驅動層永久鎖死 <span class="mono">ALLOW_ELECTRIC = False</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rolling Oscilloscope -->
+    <section class="card card-pad">
+      <div class="section-head">
+        <span>即時波形（最近 12 秒）</span>
+        <div class="legend">
+          <span><i class="swatch" style="background:var(--success);"></i>HP</span>
+          <span><i class="swatch" style="background:var(--warning);"></i>震動</span>
+          <span><i class="swatch" style="background:var(--primary);"></i>吮吸</span>
+        </div>
+      </div>
+      <canvas id="scopeCanvas" aria-label="血量與輸出即時波形圖"></canvas>
+    </section>
+
+    <!-- 12-Byte BLE Packet -->
+    <section class="card card-pad">
+      <div class="section-head">
+        <span>12-Byte BLE 封包 (<span class="mono">ee03</span>)</span>
+        <span id="pktTag" class="mono" style="font-size:12px; color:var(--muted); font-weight:500;">vibration @ 0%</span>
+      </div>
+      <div id="pktGrid" class="pkt-grid mono"></div>
+      <div style="font-size:12px; color:var(--muted);">
+        Byte 0–4 固定標頭 · Byte 5/9 馬達碼 · <strong>Byte 7 強度 (0x00–0x64)</strong>
+      </div>
+    </section>
+
+    <!-- Collapsible Settings -->
+    <details class="card">
+      <summary>
+        <span>進階滑桿與反應開關</span>
+        <span style="color:var(--muted); font-weight:500;">點開調整 ▾</span>
+      </summary>
+      <div class="settings-body">
+        <div class="slider-row">
+          <label><span>手動血量</span><span id="lblHp" class="mono">100%</span></label>
+          <input id="hpSlider" type="range" min="0" max="100" value="100" />
+        </div>
+        <div class="slider-row">
+          <label><span>震動硬上限</span><span id="lblMaxVib" class="mono">80%</span></label>
+          <input id="maxVibSlider" type="range" min="30" max="100" value="80" />
+        </div>
+        <div class="slider-row">
+          <label><span>吮吸硬上限</span><span id="lblMaxSuc" class="mono">55%</span></label>
+          <input id="maxSucSlider" type="range" min="0" max="80" value="55" />
+        </div>
+        <div class="toggle-list">
+          <label class="toggle-item"><input id="optBase" type="checkbox" checked />損血底噪</label>
+          <label class="toggle-item"><input id="optHit" type="checkbox" checked />受擊脈衝</label>
+          <label class="toggle-item"><input id="optHeartbeat" type="checkbox" checked />殘血心跳</label>
+          <label class="toggle-item"><input id="optCapDemo" type="checkbox" checked />6s 降檔保護</label>
+        </div>
+      </div>
+    </details>
+
+    <div class="hint-note">
+      單檔離線版・原理演示用（不連線實體玩具、不修改遊戲封包）。<br />
+      實機控制邏輯對應 <span class="mono">sosexy_ble.py</span> / <span class="mono">game_haptics_mvp.py</span>。
+    </div>
+
+  </main>
+
+  <script>
+    (() => {
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const canPhoneVib = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+
+      const MOTOR_CODES = {
+        vibration: [0x01, 0x02],
+        suction: [0x07, 0x08],
+        electric: [0x03, 0x04],
+      };
+
+      const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+      const buildPacket = (motor, intensity) => {
+        const lvl = motor === 'electric' ? 0 : Math.max(0, Math.min(100, Math.round(intensity)));
+        const [m1, m2] = MOTOR_CODES[motor];
+        return [0x01, 0x01, 0x00, 0x02, 0x00, m1, 0x11, lvl, 0x00, m2, 0x11, 0x01];
+      };
+
+      const getColors = () => {
+        const cs = getComputedStyle(document.documentElement);
+        const p = (k, fb) => cs.getPropertyValue(k).trim() || fb;
+        return {
+          bg: p('--surface-2', '#0f172a'),
+          border: p('--border', '#26324d'),
+          fg: p('--fg', '#f1f5f9'),
+          muted: p('--muted', '#94a3b8'),
+          primary: p('--primary', '#8b5cf6'),
+          success: p('--success', '#22c55e'),
+          warning: p('--warning', '#f59e0b'),
+          error: p('--error', '#ef4444'),
+        };
+      };
+
+      const el = (id) => document.getElementById(id);
+      const gameCanvas = el('gameCanvas');
+      const gctx = gameCanvas.getContext('2d');
+      const scopeCanvas = el('scopeCanvas');
+      const sctx = scopeCanvas.getContext('2d');
+
+      const btnAutoPlay = el('btnAutoPlay');
+      const btnToggleCv = el('btnToggleCv');
+      const btnPhoneVib = el('btnPhoneVib');
+      const btnPanic = el('btnPanic');
+      const statusDot = el('statusDot');
+      const stateBadge = el('stateBadge');
+      const phaseLabel = el('phaseLabel');
+      const readHp = el('readHp');
+      const readSat = el('readSat');
+      const readRed = el('readRed');
+      const logLine = el('logLine');
+      const capBadge = el('capBadge');
+      const outPill = el('outPill');
+
+      const vibVal = el('vibVal');
+      const vibBar = el('vibBar');
+      const vibRing = el('vibRing');
+      const vibCore = el('vibCore');
+      const vibNote = el('vibNote');
+      const sucVal = el('sucVal');
+      const sucBar = el('sucBar');
+      const sucRing = el('sucRing');
+      const sucCore = el('sucCore');
+      const sucNote = el('sucNote');
+
+      const pktGrid = el('pktGrid');
+      const pktTag = el('pktTag');
+
+      const hpSlider = el('hpSlider');
+      const maxVibSlider = el('maxVibSlider');
+      const maxSucSlider = el('maxSucSlider');
+      const lblHp = el('lblHp');
+      const lblMaxVib = el('lblMaxVib');
+      const lblMaxSuc = el('lblMaxSuc');
+      const optBase = el('optBase');
+      const optHit = el('optHit');
+      const optHeartbeat = el('optHeartbeat');
+      const optCapDemo = el('optCapDemo');
+
+      if (!canPhoneVib) {
+        btnPhoneVib.textContent = '📳 手機不支援震動 API';
+        btnPhoneVib.style.opacity = '0.55';
+      }
+
+      const byteCells = [];
+      for (let i = 0; i < 12; i++) {
+        const box = document.createElement('div');
+        box.className = 'byte-box' + ((i === 5 || i === 9) ? ' mode' : (i === 7 ? ' lvl' : ''));
+        box.innerHTML = `<div class="bval">00</div><div class="byte-idx">${i}</div>`;
+        pktGrid.appendChild(box);
+        byteCells.push(box);
+      }
+
+      const sim = {
+        time: 0,
+        autoPlay: true,
+        scriptTime: 0,
+        scriptStepIdx: -1,
+        showCv: true,
+        phoneVib: false,
+        paused: false,
+        hp: 1.0,
+        displayHp: 1.0,
+        isDead: false,
+        deadElapsed: 0,
+        deathRespawnTotal: 9.2,
+        sat: 108.0,
+        redEdge: 0.0,
+        hitPulseUntil: 0,
+        rewardPulseUntil: 0,
+        respawnUntil: 0,
+        bannerText: '',
+        bannerColor: '#22c55e',
+        bannerUntil: 0,
+        vib: 0,
+        suc: 0,
+        stateLabel: 'ALIVE',
+        stateKind: 'alive',
+        heroX: 0.5,
+        heroY: 0.52,
+        heroPhase: 0,
+        shakeAmt: 0,
+        projectiles: [],
+        particles: [],
+        floats: [],
+        history: [],
+        markers: [],
+        sampleAccum: 0,
+        lastPacketTs: 0,
+        lastPacketMotor: 'vibration',
+        lastPhoneVibTs: 0,
+      };
+
+      const SCRIPT_DURATION = 24.0;
+      const SCRIPT_EVENTS = [
+        { t: 0.2, label: '滿血巡線', fn: () => { setAliveFull(); log('[劇本] 滿血巡線 — 追蹤亮綠血條'); } },
+        { t: 3.0, label: '遭遇消耗', fn: () => applyDamage(0.18, '普攻 −18%') },
+        { t: 5.0, label: '連續受擊', fn: () => applyDamage(0.24, '技能 −24%') },
+        { t: 7.2, label: '殘血心跳', fn: () => applyDamage(0.34, '重擊 −34%') },
+        { t: 9.8, label: '吸血回春', fn: () => applyHeal(0.08, '吸血 +8%') },
+        { t: 10.6, label: '陣亡灰屏', fn: () => triggerDeath(9.2) },
+        { t: 19.8, label: '復活緩衝', fn: () => triggerRespawn() },
+        { t: 21.8, label: '雙殺獎勵', fn: () => triggerReward() },
+      ];
+
+      function log(msg) { logLine.textContent = msg; }
+      function addMarker(tag, colorKey) { sim.markers.push({ t: sim.time, tag, colorKey }); }
+
+      function phonePulse(ms) {
+        if (!sim.phoneVib || !canPhoneVib || sim.paused) return;
+        const now = sim.time;
+        if (now - sim.lastPhoneVibTs < 0.14) return;
+        sim.lastPhoneVibTs = now;
+        try { navigator.vibrate(ms); } catch (_) {}
+      }
+
+      function updatePacket(motor, intensity, isStopAll = false) {
+        const bytes = buildPacket(motor, intensity);
+        for (let i = 0; i < 12; i++) {
+          byteCells[i].firstElementChild.textContent = hex2(bytes[i]);
+        }
+        pktTag.textContent = isStopAll
+          ? 'stop_all -> 0x00'
+          : `${motor} @ ${Math.round(intensity)}% (0x${hex2(Math.round(intensity))})`;
+      }
+
+      function spawnParticles(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 0.06 + Math.random() * 0.16;
+          sim.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color, r: 2.5 + Math.random() * 3 });
+        }
+      }
+
+      function setAliveFull() {
+        sim.isDead = false;
+        sim.deadElapsed = 0;
+        sim.hp = 1.0;
+        sim.hitPulseUntil = 0;
+        sim.rewardPulseUntil = 0;
+        sim.respawnUntil = 0;
+        sim.redEdge = 0;
+        hpSlider.value = '100';
+        lblHp.textContent = '100%';
+      }
+
+      function applyDamage(amt, label) {
+        if (sim.paused || sim.isDead) return;
+        const a = (Math.random() * 1.4 - 0.7) + (Math.random() < 0.5 ? 0 : Math.PI);
+        sim.projectiles.push({
+          sx: sim.heroX + Math.cos(a) * 0.34,
+          sy: sim.heroY + Math.sin(a) * 0.28,
+          tx: sim.heroX, ty: sim.heroY, p: 0, big: amt >= 0.25,
+        });
+        sim.hp = Math.max(0.05, sim.hp - amt);
+        hpSlider.value = String(Math.round(sim.hp * 100));
+        lblHp.textContent = `${Math.round(sim.hp * 100)}%`;
+        if (optHit.checked) sim.hitPulseUntil = Math.max(sim.hitPulseUntil, sim.time + (amt >= 0.25 ? 0.65 : 0.45));
+        sim.redEdge = Math.min(0.28, sim.redEdge + amt * 0.55);
+        sim.shakeAmt = Math.min(1, sim.shakeAmt + (amt >= 0.25 ? 0.9 : 0.45));
+        spawnParticles(sim.heroX, sim.heroY, '#ef4444', amt >= 0.25 ? 14 : 8);
+        sim.floats.push({ text: `-${Math.round(amt * 100)}%`, x: sim.heroX, y: sim.heroY - 0.08, life: 1, color: '#f87171' });
+        addMarker(amt >= 0.25 ? '重擊' : '受擊', 'warning');
+        phonePulse(amt >= 0.25 ? [80, 30, 80] : 55);
+        log(`[事件] ${label} → HP ${Math.round(sim.hp * 100)}%`);
+      }
+
+      function applyHeal(amt, label) {
+        if (sim.paused || sim.isDead) return;
+        sim.hp = Math.min(1, sim.hp + amt);
+        hpSlider.value = String(Math.round(sim.hp * 100));
+        lblHp.textContent = `${Math.round(sim.hp * 100)}%`;
+        spawnParticles(sim.heroX, sim.heroY, '#22c55e', 9);
+        sim.floats.push({ text: `+${Math.round(amt * 100)}%`, x: sim.heroX, y: sim.heroY - 0.08, life: 1, color: '#4ade80' });
+        log(`[事件] ${label} → HP ${Math.round(sim.hp * 100)}%`);
+      }
+
+      function triggerDeath(dur = 9.2) {
+        if (sim.paused) return;
+        sim.isDead = true;
+        sim.deadElapsed = 0;
+        sim.deathRespawnTotal = dur;
+        sim.hp = 0;
+        sim.redEdge = 0.2;
+        sim.shakeAmt = 1;
+        hpSlider.value = '0';
+        lblHp.textContent = '0%';
+        spawnParticles(sim.heroX, sim.heroY, '#94a3b8', 18);
+        sim.bannerText = '你已被擊殺';
+        sim.bannerColor = '#ef4444';
+        sim.bannerUntil = sim.time + 2.2;
+        addMarker('陣亡', 'error');
+        phonePulse([180, 40, 180]);
+        log('[狀態] 灰屏飽和度 < 28 → 進入 DEAD 滿檔直到復活');
+      }
+
+      function triggerRespawn() {
+        if (sim.paused) return;
+        if (!sim.isDead) { applyHeal(1, '泉水補滿'); return; }
+        sim.isDead = false;
+        sim.deadElapsed = 0;
+        sim.hp = 1;
+        sim.redEdge = 0;
+        sim.respawnUntil = sim.time + 1.1;
+        hpSlider.value = '100';
+        lblHp.textContent = '100%';
+        spawnParticles(sim.heroX, sim.heroY, '#38bdf8', 14);
+        sim.bannerText = '已復活';
+        sim.bannerColor = '#22c55e';
+        sim.bannerUntil = sim.time + 1.5;
+        addMarker('復活', 'success');
+        phonePulse(30);
+        log('[狀態] 色彩恢復 → 復活緩衝降回 0%');
+      }
+
+      function triggerReward() {
+        if (sim.paused || sim.isDead) return;
+        sim.rewardPulseUntil = sim.time + 1.6;
+        sim.bannerText = 'Double Kill!';
+        sim.bannerColor = '#a78bfa';
+        sim.bannerUntil = sim.time + 1.7;
+        spawnParticles(sim.heroX, sim.heroY, '#a78bfa', 14);
+        addMarker('雙殺', 'primary');
+        phonePulse([40, 50, 40, 50, 90]);
+        log('[擴充] 雙殺獎勵 → 波浪吮吸＋震動');
+      }
+
+      function panicStop() {
+        sim.paused = true;
+        sim.autoPlay = false;
+        sim.vib = 0;
+        sim.suc = 0;
+        sim.hitPulseUntil = 0;
+        sim.rewardPulseUntil = 0;
+        sim.stateLabel = 'PAUSED';
+        sim.stateKind = 'paused';
+        if (canPhoneVib) { try { navigator.vibrate(0); } catch (_) {} }
+        statusDot.style.background = 'var(--error)';
+        syncAutoBtn();
+        updatePacket('electric', 0, true);
+        addMarker('急停', 'error');
+        log('[急停] 三通道已發送 0x00 歸零並鎖定 PAUSED');
+      }
+
+      function resumeIfPaused() {
+        if (sim.paused) {
+          sim.paused = false;
+          statusDot.style.background = 'var(--success)';
+        }
+      }
+
+      function syncAutoBtn() {
+        btnAutoPlay.classList.toggle('active', sim.autoPlay);
+        btnAutoPlay.textContent = sim.autoPlay ? '⏸ 暫停劇本' : (sim.paused ? '▶ 解除並播放' : '▶ 自動劇本');
+      }
+
+      btnAutoPlay.addEventListener('click', () => {
+        if (sim.paused) {
+          resumeIfPaused();
+          sim.autoPlay = true;
+          sim.scriptTime = 0;
+          sim.scriptStepIdx = -1;
+          setAliveFull();
+        } else {
+          sim.autoPlay = !sim.autoPlay;
+        }
+        syncAutoBtn();
+      });
+
+      btnToggleCv.addEventListener('click', () => {
+        sim.showCv = !sim.showCv;
+        btnToggleCv.classList.toggle('active', sim.showCv);
+        btnToggleCv.textContent = `CV 框：${sim.showCv ? '開' : '關'}`;
+      });
+
+      btnPhoneVib.addEventListener('click', () => {
+        if (!canPhoneVib) {
+          log('[提示] 此瀏覽器不支援 navigator.vibrate（iOS Safari 限制），仍可觀看畫面與波形。');
+          return;
+        }
+        sim.phoneVib = !sim.phoneVib;
+        btnPhoneVib.classList.toggle('active', sim.phoneVib);
+        btnPhoneVib.textContent = `📳 手機試震：${sim.phoneVib ? '開' : '關'}`;
+        if (sim.phoneVib) phonePulse(40);
+        else { try { navigator.vibrate(0); } catch (_) {} }
+      });
+
+      btnPanic.addEventListener('click', panicStop);
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'F12') { e.preventDefault(); panicStop(); }
+      });
+
+      document.querySelectorAll('[data-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          resumeIfPaused();
+          sim.autoPlay = false;
+          syncAutoBtn();
+          phaseLabel.textContent = '手動操作';
+          const act = btn.dataset.action;
+          if (act === 'hit-light') applyDamage(0.12, '普通受擊 −12%');
+          else if (act === 'hit-heavy') applyDamage(0.32, '重擊爆發 −32%');
+          else if (act === 'heal') applyHeal(0.35, '補血 +35%');
+          else if (act === 'kill') triggerDeath(optCapDemo.checked ? 9.5 : 50);
+          else if (act === 'respawn') triggerRespawn();
+          else if (act === 'double-kill') triggerReward();
+        });
+      });
+
+      hpSlider.addEventListener('input', () => {
+        resumeIfPaused();
+        sim.autoPlay = false;
+        syncAutoBtn();
+        phaseLabel.textContent = '手動滑桿';
+        const val = Number(hpSlider.value);
+        lblHp.textContent = `${val}%`;
+        if (val === 0) { if (!sim.isDead) triggerDeath(optCapDemo.checked ? 9.5 : 50); }
+        else {
+          if (sim.isDead) sim.isDead = false;
+          if (val / 100 < sim.hp - 0.03 && optHit.checked) sim.hitPulseUntil = Math.max(sim.hitPulseUntil, sim.time + 0.35);
+          sim.hp = val / 100;
+        }
+      });
+
+      maxVibSlider.addEventListener('input', () => { lblMaxVib.textContent = `${maxVibSlider.value}%`; });
+      maxSucSlider.addEventListener('input', () => { lblMaxSuc.textContent = `${maxSucSlider.value}%`; });
+
+      function resizeCanvas(canvas, fixedH) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.max(240, Math.floor(canvas.clientWidth));
+        const h = fixedH || Math.max(140, Math.floor(canvas.clientHeight));
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+        }
+        return { w, h, dpr };
+      }
+
+      function updateState(dt) {
+        const maxVib = Number(maxVibSlider.value);
+        const maxSuc = Number(maxSucSlider.value);
+        const capDur = optCapDemo.checked ? 6.0 : 45.0;
+
+        capBadge.textContent = optCapDemo.checked ? '6s 降檔保護演示' : '實戰 45s 降檔';
+        vibNote.textContent = `上限 ${maxVib}%（受傷／低血／死亡主輸出）`;
+        sucNote.textContent = `上限 ${maxSuc}%（受擊爆發／死亡／雙殺獎勵）`;
+
+        if (sim.paused) {
+          sim.vib = 0; sim.suc = 0;
+          return;
+        }
+
+        sim.displayHp += (sim.hp - sim.displayHp) * Math.min(1, dt * 8);
+        const targetSat = sim.isDead ? 11.2 : (106 + Math.sin(sim.time * 1.4) * 4);
+        sim.sat += (targetSat - sim.sat) * Math.min(1, dt * (sim.isDead ? 7 : 5));
+        sim.redEdge = Math.max(0, sim.redEdge - dt * (sim.hp <= 0.28 && !sim.isDead ? 0.08 : 0.28));
+        sim.shakeAmt = Math.max(0, sim.shakeAmt - dt * 3);
+
+        if (!sim.isDead && sim.hp <= 0.28 && sim.hp > 0) {
+          const p = sim.time % 1.0;
+          if (p < 0.14 || (p > 0.24 && p < 0.38)) sim.redEdge = Math.max(sim.redEdge, 0.11);
+        }
+
+        let vib = 0, suc = 0, label = 'ALIVE', kind = 'alive';
+        if (sim.isDead) {
+          sim.deadElapsed += dt;
+          if (sim.deadElapsed >= capDur) {
+            vib = Math.min(maxVib, 25); suc = 0;
+            label = `CAPPED ${Math.floor(sim.deadElapsed)}s`; kind = 'capped';
+            if (Math.abs(sim.deadElapsed - capDur) < dt * 1.2) {
+              addMarker('降檔', 'warning');
+              log(`[保護] 死亡滿檔達 ${capDur}s → 自動降至 25%`);
+            }
+          } else {
+            vib = maxVib; suc = maxSuc;
+            label = `DEAD ${Math.floor(sim.deadElapsed)}s`; kind = 'dead';
+            if (sim.phoneVib && (sim.time - sim.lastPhoneVibTs > 0.35)) phonePulse(90);
+          }
+          if (!sim.autoPlay && sim.deadElapsed >= sim.deathRespawnTotal) triggerRespawn();
+        } else if (sim.time < sim.respawnUntil) {
+          vib = Math.min(maxVib, 15); suc = 0;
+          label = 'RESPAWN'; kind = 'respawn';
+        } else {
+          if (optBase.checked) {
+            const miss = Math.max(0, Math.min(1, 1 - sim.hp));
+            vib = Math.round(Math.pow(miss, 1.3) * 45);
+          }
+          if (optHeartbeat.checked && sim.hp <= 0.28 && sim.hp > 0) {
+            const p = sim.time % 1.0;
+            if ((p >= 0 && p < 0.14) || (p >= 0.24 && p < 0.38)) {
+              vib = Math.max(vib, 55); label = 'LOW_HP'; kind = 'low';
+              if (sim.phoneVib && (sim.time - sim.lastPhoneVibTs > 0.45)) phonePulse(35);
+            }
+          }
+          if (sim.time < sim.hitPulseUntil) {
+            vib = Math.max(vib, 68); suc = Math.max(suc, 32);
+            label = 'HIT'; kind = 'hit';
+          }
+          if (sim.time < sim.rewardPulseUntil) {
+            const wave = 0.5 + 0.5 * Math.sin(sim.time * 11);
+            vib = Math.max(vib, Math.round(28 + wave * 34));
+            suc = Math.max(suc, Math.round(22 + (1 - wave) * 33));
+            label = 'DOUBLE_KILL'; kind = 'reward';
+          }
+        }
+
+        sim.vib = Math.max(0, Math.min(maxVib, Math.round(vib)));
+        sim.suc = Math.max(0, Math.min(maxSuc, Math.round(suc)));
+        sim.stateLabel = label;
+        sim.stateKind = kind;
+
+        if (sim.time - sim.lastPacketTs > 0.18) {
+          sim.lastPacketTs = sim.time;
+          if (sim.suc > 0 && sim.lastPacketMotor === 'vibration') {
+            sim.lastPacketMotor = 'suction';
+            updatePacket('suction', sim.suc, false);
+          } else {
+            sim.lastPacketMotor = 'vibration';
+            updatePacket('vibration', sim.vib, false);
+          }
+        }
+      }
+
+      function drawGame() {
+        const { w, h, dpr } = resizeCanvas(gameCanvas);
+        gctx.save();
+        gctx.scale(dpr, dpr);
+
+        const sx = (!reducedMotion && sim.shakeAmt > 0.01) ? (Math.random() - 0.5) * 8 * sim.shakeAmt : 0;
+        const sy = (!reducedMotion && sim.shakeAmt > 0.01) ? (Math.random() - 0.5) * 6 * sim.shakeAmt : 0;
+        gctx.translate(sx, sy);
+
+        const satPct = Math.max(0, Math.min(100, (sim.sat / 108) * 100));
+        if (typeof gctx.filter === 'string') gctx.filter = `saturate(${satPct.toFixed(0)}%)`;
+
+        const grad = gctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, '#1e3a2f');
+        grad.addColorStop(0.5, '#264938');
+        grad.addColorStop(1, '#1a3129');
+        gctx.fillStyle = grad;
+        gctx.fillRect(-10, -10, w + 20, h + 20);
+
+        // Lane
+        gctx.fillStyle = '#5c5346';
+        gctx.beginPath();
+        gctx.moveTo(0, h * 0.85); gctx.lineTo(w * 0.72, 0);
+        gctx.lineTo(w, 0); gctx.lineTo(w * 0.25, h); gctx.lineTo(0, h);
+        gctx.closePath(); gctx.fill();
+
+        // River
+        gctx.fillStyle = 'rgba(46, 130, 168, 0.52)';
+        gctx.beginPath();
+        gctx.moveTo(0, h * 0.14); gctx.lineTo(w * 0.9, h * 0.92);
+        gctx.lineTo(w * 0.72, h); gctx.lineTo(0, h * 0.34);
+        gctx.closePath(); gctx.fill();
+
+        // Turrets
+        [[0.18, 0.78, '#38bdf8'], [0.82, 0.22, '#ef4444']].forEach(([tx, ty, col]) => {
+          gctx.fillStyle = '#cbd5e1';
+          gctx.beginPath(); gctx.arc(tx * w, ty * h, Math.max(8, h * 0.055), 0, Math.PI * 2); gctx.fill();
+          gctx.fillStyle = col;
+          gctx.beginPath(); gctx.arc(tx * w, ty * h, Math.max(4, h * 0.028), 0, Math.PI * 2); gctx.fill();
+        });
+
+        // Enemy
+        const ex = 0.72 * w + Math.sin(sim.time * 1.3) * (w * 0.03);
+        const ey = 0.31 * h + Math.cos(sim.time) * (h * 0.04);
+        gctx.fillStyle = '#991b1b';
+        gctx.beginPath(); gctx.arc(ex, ey, Math.max(9, h * 0.055), 0, Math.PI * 2); gctx.fill();
+        gctx.fillStyle = '#111827'; gctx.fillRect(ex - 22, ey - 20, 44, 5);
+        gctx.fillStyle = '#ef4444'; gctx.fillRect(ex - 21, ey - 19, 32, 3);
+
+        // Player
+        const hx = sim.heroX * w;
+        const hy = sim.heroY * h;
+        const barW = Math.max(60, Math.round(w * 0.16));
+        const barH = Math.max(8, Math.round(h * 0.04));
+        const bx = hx - barW / 2;
+        const by = hy - Math.max(24, h * 0.14);
+
+        if (!sim.isDead) {
+          gctx.fillStyle = 'rgba(0,0,0,0.34)';
+          gctx.beginPath(); gctx.ellipse(hx, hy + 10, 14, 6, 0, 0, Math.PI * 2); gctx.fill();
+
+          if (sim.time < sim.rewardPulseUntil) {
+            gctx.strokeStyle = '#c084fc'; gctx.lineWidth = 2.5;
+            gctx.beginPath(); gctx.arc(hx, hy, 18 + Math.sin(sim.time * 14) * 3, 0, Math.PI * 2); gctx.stroke();
+          }
+
+          gctx.fillStyle = '#0ea5e9';
+          gctx.beginPath(); gctx.arc(hx, hy, Math.max(10, h * 0.06), 0, Math.PI * 2); gctx.fill();
+          gctx.strokeStyle = '#e0f2fe'; gctx.lineWidth = 2; gctx.stroke();
+          gctx.fillStyle = '#fff'; gctx.font = 'bold 11px sans-serif'; gctx.textAlign = 'center';
+          gctx.fillText('我', hx, hy + 4);
+
+          gctx.fillStyle = '#111827'; gctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+          gctx.fillStyle = '#22c55e'; gctx.fillRect(bx, by, Math.max(0, Math.round(barW * sim.displayHp)), barH);
+        }
+
+        sim.projectiles.forEach((pr) => {
+          const px = (pr.sx + (pr.tx - pr.sx) * pr.p) * w;
+          const py = (pr.sy + (pr.ty - pr.sy) * pr.p) * h;
+          gctx.fillStyle = pr.big ? '#f97316' : '#facc15';
+          gctx.beginPath(); gctx.arc(px, py, pr.big ? 6 : 4, 0, Math.PI * 2); gctx.fill();
+        });
+
+        sim.particles.forEach((pt) => {
+          gctx.globalAlpha = Math.max(0, pt.life);
+          gctx.fillStyle = pt.color;
+          gctx.beginPath(); gctx.arc(pt.x * w, pt.y * h, pt.r, 0, Math.PI * 2); gctx.fill();
+        });
+        gctx.globalAlpha = 1;
+
+        if (typeof gctx.filter === 'string') gctx.filter = 'none';
+
+        if (sim.redEdge > 0.005) {
+          const a = Math.min(0.65, sim.redEdge * 2.1);
+          const vg = gctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.22, w / 2, h / 2, Math.max(w, h) * 0.65);
+          vg.addColorStop(0, 'rgba(239,68,68,0)');
+          vg.addColorStop(1, `rgba(239,68,68,${a.toFixed(3)})`);
+          gctx.fillStyle = vg; gctx.fillRect(0, 0, w, h);
+        }
+
+        if (sim.isDead) {
+          const rem = Math.max(0, sim.deathRespawnTotal - sim.deadElapsed);
+          gctx.fillStyle = 'rgba(15,23,42,0.6)';
+          gctx.fillRect(w / 2 - 68, h / 2 - 34, 136, 68);
+          gctx.fillStyle = '#f8fafc'; gctx.font = 'bold 12px sans-serif'; gctx.textAlign = 'center';
+          gctx.fillText('復活倒數', w / 2, h / 2 - 10);
+          gctx.fillStyle = '#fca5a5'; gctx.font = 'bold 28px monospace';
+          gctx.fillText(rem.toFixed(1) + 's', w / 2, h / 2 + 22);
+        }
+
+        if (sim.time < sim.bannerUntil && sim.bannerText) {
+          gctx.fillStyle = 'rgba(15,23,42,0.82)';
+          gctx.fillRect(w / 2 - 80, 10, 160, 28);
+          gctx.strokeStyle = sim.bannerColor; gctx.lineWidth = 2;
+          gctx.strokeRect(w / 2 - 80, 10, 160, 28);
+          gctx.fillStyle = '#f8fafc'; gctx.font = 'bold 13px sans-serif'; gctx.textAlign = 'center';
+          gctx.fillText(sim.bannerText, w / 2, 29);
+        }
+
+        sim.floats.forEach((ft) => {
+          gctx.globalAlpha = Math.max(0, ft.life);
+          gctx.font = 'bold 14px monospace'; gctx.textAlign = 'center';
+          gctx.fillStyle = ft.color; gctx.fillText(ft.text, ft.x * w, ft.y * h);
+        });
+        gctx.globalAlpha = 1;
+
+        if (sim.showCv) {
+          gctx.strokeStyle = 'rgba(226,232,240,0.5)'; gctx.lineWidth = 1; gctx.setLineDash([5, 4]);
+          gctx.strokeRect(0.05 * w, 0.10 * h, 0.90 * w, 0.80 * h);
+          gctx.strokeStyle = '#facc15'; gctx.lineWidth = 1.5;
+          gctx.strokeRect(0.28 * w, 0.22 * h, 0.44 * w, 0.46 * h);
+          gctx.setLineDash([]);
+          if (!sim.isDead) {
+            gctx.strokeStyle = '#4ade80'; gctx.lineWidth = 2;
+            gctx.strokeRect(bx - 3, by - 3, barW + 6, barH + 6);
+          }
+        }
+
+        gctx.restore();
+      }
+
+      function drawScope() {
+        const c = getColors();
+        const { w, h, dpr } = resizeCanvas(scopeCanvas, 145);
+        sctx.save(); sctx.scale(dpr, dpr);
+        sctx.fillStyle = c.bg; sctx.fillRect(0, 0, w, h);
+
+        const pL = 28, pR = 8, pT = 10, pB = 20;
+        const pw = w - pL - pR, ph = h - pT - pB;
+
+        sctx.font = '11px monospace'; sctx.textAlign = 'right';
+        [0, 50, 100].forEach((v) => {
+          const y = pT + ph * (1 - v / 100);
+          sctx.strokeStyle = c.border; sctx.lineWidth = 1;
+          sctx.beginPath(); sctx.moveTo(pL, y); sctx.lineTo(pL + pw, y); sctx.stroke();
+          sctx.fillStyle = c.muted; sctx.fillText(String(v), pL - 4, y + 4);
+        });
+
+        const win = 12, tEnd = sim.time, tStart = tEnd - win;
+        sctx.textAlign = 'center';
+        sim.markers.forEach((m) => {
+          if (m.t < tStart || m.t > tEnd) return;
+          const x = pL + ((m.t - tStart) / win) * pw;
+          sctx.strokeStyle = c[m.colorKey] || c.primary;
+          sctx.globalAlpha = 0.45; sctx.setLineDash([3, 3]);
+          sctx.beginPath(); sctx.moveTo(x, pT); sctx.lineTo(x, pT + ph); sctx.stroke();
+          sctx.setLineDash([]); sctx.globalAlpha = 0.9;
+          sctx.fillStyle = c[m.colorKey] || c.primary; sctx.fillText(m.tag, x, h - 5);
+        });
+        sctx.globalAlpha = 1;
+
+        const line = (k, col, lw) => {
+          if (sim.history.length < 2) return;
+          sctx.strokeStyle = col; sctx.lineWidth = lw; sctx.lineJoin = 'round';
+          sctx.beginPath(); let ok = false;
+          sim.history.forEach((pt) => {
+            if (pt.t < tStart) return;
+            const x = pL + ((pt.t - tStart) / win) * pw;
+            const y = pT + ph * (1 - pt[k] / 100);
+            if (!ok) { sctx.moveTo(x, y); ok = true; } else sctx.lineTo(x, y);
+          });
+          sctx.stroke();
+        };
+        line('hp', c.success, 2);
+        line('suc', c.primary, 2);
+        line('vib', c.warning, 2.3);
+        sctx.restore();
+      }
+
+      function updateHud() {
+        readHp.textContent = sim.isDead ? '0% 灰屏' : `${(sim.displayHp * 100).toFixed(0)}%`;
+        readSat.textContent = sim.sat.toFixed(1);
+        readSat.style.color = sim.sat < 28 ? 'var(--error)' : 'var(--fg)';
+        readRed.textContent = sim.redEdge.toFixed(2);
+        readRed.style.color = sim.redEdge >= 0.08 ? 'var(--error)' : 'var(--fg)';
+
+        stateBadge.textContent = sim.stateLabel;
+        const mapCol = {
+          alive: 'var(--success)', low: 'var(--warning)', hit: 'var(--warning)',
+          dead: 'var(--error)', capped: 'var(--warning)', respawn: 'var(--success)',
+          reward: 'var(--primary)', paused: 'var(--error)',
+        };
+        stateBadge.style.color = mapCol[sim.stateKind] || 'var(--fg)';
+        stateBadge.style.borderColor = mapCol[sim.stateKind] || 'var(--border)';
+
+        vibVal.textContent = `${sim.vib}%`; vibBar.style.width = `${sim.vib}%`;
+        sucVal.textContent = `${sim.suc}%`; sucBar.style.width = `${sim.suc}%`;
+        outPill.textContent = (sim.vib === 0 && sim.suc === 0)
+          ? (sim.paused ? '急停 0%' : '待機 0%')
+          : `V${sim.vib} / S${sim.suc}`;
+
+        if (!reducedMotion) {
+          const vs = sim.vib > 0 ? 1 + Math.sin(sim.time * (14 + sim.vib * 0.24)) * (0.04 + sim.vib * 0.002) : 1;
+          vibRing.style.transform = `scale(${vs.toFixed(3)})`;
+          vibRing.style.opacity = String(0.2 + (sim.vib / 100) * 0.8);
+          vibCore.style.opacity = String(0.25 + (sim.vib / 100) * 0.75);
+          const ss = sim.suc > 0 ? 1 + Math.sin(sim.time * (5 + sim.suc * 0.08)) * (0.06 + sim.suc * 0.002) : 1;
+          sucRing.style.transform = `scale(${ss.toFixed(3)})`;
+          sucRing.style.opacity = String(0.2 + (sim.suc / 100) * 0.8);
+          sucCore.style.opacity = String(0.25 + (sim.suc / 100) * 0.75);
+        }
+      }
+
+      let lastTs = performance.now();
+      function loop(nowTs) {
+        const dt = Math.min(0.05, Math.max(0.001, (nowTs - lastTs) / 1000));
+        lastTs = nowTs;
+        sim.time += dt;
+
+        if (sim.autoPlay && !sim.paused) {
+          sim.scriptTime += dt;
+          if (sim.scriptTime >= SCRIPT_DURATION) { sim.scriptTime = 0; sim.scriptStepIdx = -1; }
+          for (let i = sim.scriptStepIdx + 1; i < SCRIPT_EVENTS.length; i++) {
+            if (sim.scriptTime >= SCRIPT_EVENTS[i].t) {
+              sim.scriptStepIdx = i;
+              phaseLabel.textContent = SCRIPT_EVENTS[i].label;
+              SCRIPT_EVENTS[i].fn();
+            } else break;
+          }
+        }
+
+        if (!sim.isDead && !sim.paused) {
+          sim.heroPhase += dt * 0.9;
+          sim.heroX = 0.48 + Math.sin(sim.heroPhase) * 0.08;
+          sim.heroY = 0.50 + Math.sin(sim.heroPhase * 2) * 0.045;
+        }
+
+        sim.projectiles = sim.projectiles.filter((pr) => { pr.p += dt * (pr.big ? 4.2 : 3.2); return pr.p < 1; });
+        sim.particles = sim.particles.filter((pt) => { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt * 1.9; return pt.life > 0; });
+        sim.floats = sim.floats.filter((ft) => { ft.y -= dt * 0.09; ft.life -= dt * 1.2; return ft.life > 0; });
+
+        updateState(dt);
+
+        sim.sampleAccum += dt;
+        if (sim.sampleAccum >= 0.05) {
+          sim.sampleAccum = 0;
+          sim.history.push({ t: sim.time, hp: sim.isDead ? 0 : Math.round(sim.displayHp * 100), vib: sim.vib, suc: sim.suc });
+          const cut = sim.time - 13;
+          while (sim.history.length && sim.history[0].t < cut) sim.history.shift();
+          while (sim.markers.length && sim.markers[0].t < cut) sim.markers.shift();
+        }
+
+        drawGame();
+        drawScope();
+        updateHud();
+        requestAnimationFrame(loop);
+      }
+
+      updatePacket('vibration', 0, false);
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
