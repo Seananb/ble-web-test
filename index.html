@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>啵啵貝 (SOSEXY) Web Bluetooth 實機遙控／測試</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-2: #0f172a;
+      --border: #26324d;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #8b5cf6;
+      --primary-soft: rgba(139, 92, 246, 0.22);
+      --success: #22c55e;
+      --success-soft: rgba(34, 197, 94, 0.16);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.16);
+      --error: #ef4444;
+      --error-soft: rgba(239, 68, 68, 0.16);
+      --radius: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f1f5f9;
+        --surface: #ffffff;
+        --surface-2: #f8fafc;
+        --border: #cbd5e1;
+        --fg: #0f172a;
+        --muted: #475569;
+        --primary: #7c3aed;
+        --primary-soft: rgba(124, 58, 237, 0.12);
+        --success: #16a34a;
+        --success-soft: rgba(22, 163, 74, 0.12);
+        --warning: #d97706;
+        --warning-soft: rgba(217, 119, 6, 0.12);
+        --error: #dc2626;
+        --error-soft: rgba(220, 38, 38, 0.10);
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      padding: 0 0 calc(28px + env(safe-area-inset-bottom));
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left { min-width: 0; }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .dot.on { background: var(--success); }
+    .dot.warn { background: var(--warning); }
+    .dot.err { background: var(--error); }
+
+    .btn-panic {
+      flex-shrink: 0;
+      min-height: 44px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 11px;
+      background: var(--error);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn-panic:active { transform: scale(0.96); }
+
+    .wrap {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .banner {
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 13px;
+      border: 1px solid var(--warning);
+      background: var(--warning-soft);
+      display: none;
+    }
+
+    .banner.show { display: block; }
+    .banner.err { border-color: var(--error); background: var(--error-soft); }
+
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .pill.ok { color: var(--success); border-color: var(--success); background: var(--success-soft); }
+    .pill.lock { color: var(--error); border-color: var(--error); background: var(--error-soft); }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      min-height: 48px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+
+    .btn-ghost {
+      min-height: 48px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .check-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .check-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .check-row input { width: 18px; height: 18px; accent-color: var(--primary); }
+
+    /* Sliders */
+    .ch-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ch-box.locked { opacity: 0.85; }
+
+    .ch-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+
+    .ch-val {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 32px;
+      accent-color: var(--primary);
+      touch-action: pan-y;
+    }
+
+    input[type="range"].vib { accent-color: var(--warning); }
+
+    .ch-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Preset / pulse grid */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .act-btn {
+      min-height: 46px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .act-btn.warn { border-color: var(--warning); }
+    .act-btn.pri { border-color: var(--primary); }
+    .act-btn.full { grid-column: 1 / -1; }
+    .act-btn:active { transform: scale(0.97); }
+    .act-btn:disabled { opacity: 0.45; }
+
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    details.card { padding: 0; overflow: hidden; }
+    details.card summary {
+      padding: 12px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.card summary::-webkit-details-marker { display: none; }
+
+    .details-body {
+      padding: 12px 13px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .log-box {
+      max-height: 180px;
+      overflow-y: auto;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 10px;
+      font-size: 12px;
+    }
+
+    .kv-k { color: var(--muted); }
+    .kv-v { word-break: break-all; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>啵啵貝 Web Bluetooth 實機遙控</h1>
+      <div class="status-line">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">未連線</span>
+      </div>
+    </div>
+    <button id="btnPanic" type="button" class="btn-panic">■ 急停歸零</button>
+  </header>
+
+  <main class="wrap">
+
+    <!-- Environment warning banner -->
+    <div id="envBanner" class="banner"></div>
+
+    <!-- Connection card -->
+    <section class="card">
+      <div class="sec-head">
+        <span>1. 藍牙連線（SOSEXY）</span>
+        <span id="connPill" class="pill mono">離線</span>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnConnect" type="button" class="btn-primary">🔗 掃描並連線啵啵貝</button>
+        <button id="btnDisconnect" type="button" class="btn-ghost" disabled>斷線</button>
+      </div>
+
+      <div class="check-row">
+        <label><input id="optAcceptAll" type="checkbox" />掃描所有裝置（名稱改版時用）</label>
+        <label><input id="optWakeLock" type="checkbox" checked />保持螢幕恆亮</label>
+        <label><input id="optStopOnHide" type="checkbox" checked />切到背景自動歸零</label>
+      </div>
+
+      <div class="note">
+        連線前請先<strong>完全關閉手機上的官方 SOSEXY App</strong>（BLE 同時只能被一方佔用），並將啵啵貝開機。
+      </div>
+    </section>
+
+    <!-- Safe quick pulse tests -->
+    <section class="card">
+      <div class="sec-head">
+        <span>2. 安全脈衝測試（會自動歸零）</span>
+        <span id="pulseState" class="pill mono">待機</span>
+      </div>
+
+      <div class="preset-grid">
+        <button type="button" class="act-btn warn" data-pulse="vib-safe" disabled>震動 15%（1.5 秒）</button>
+        <button type="button" class="act-btn pri" data-pulse="suc-safe" disabled>吮吸 15%（1.5 秒）</button>
+        <button type="button" class="act-btn" data-pulse="hit" disabled>💥 模擬受擊爆發</button>
+        <button type="button" class="act-btn" data-pulse="heartbeat" disabled>💓 殘血心跳雙拍</button>
+        <button type="button" class="act-btn full" data-pulse="death-preview" disabled>💀 模擬陣亡滿檔測試（上限內・4 秒自動停止）</button>
+      </div>
+
+      <div class="note">
+        建議第一次連線先按 <strong>15%</strong> 測試，確認硬體反應與急停鍵正常再拉高上限。
+      </div>
+    </section>
+
+    <!-- Live sliders -->
+    <section class="card">
+      <div class="sec-head">
+        <span>3. 即時雙通道滑桿遙控</span>
+        <span id="modePill" class="pill mono">ee03</span>
+      </div>
+
+      <div class="ch-box">
+        <div class="ch-top">
+          <span><strong>震動通道</strong> <span class="mono" style="color:var(--muted); font-size:12px;">0x01 / 0x02</span></span>
+          <span id="vibVal" class="ch-val mono" style="color:var(--warning);">0%</span>
+        </div>
+        <input id="vibSlider" class="vib" type="range" min="0" max="30" value="0" disabled />
+        <div class="ch-sub">
+          <span>目前硬上限：<strong id="vibCapLbl" class="mono">30%</strong></span>
+          <span>滑到 0 立即停機</span>
+        </div>
+      </div>
+
+      <div class="ch-box">
+        <div class="ch-top">
+          <span><strong>吮吸通道</strong> <span class="mono" style="color:var(--muted); font-size:12px;">0x07 / 0x08</span></span>
+          <span id="sucVal" class="ch-val mono" style="color:var(--primary);">0%</span>
+        </div>
+        <input id="sucSlider" type="range" min="0" max="30" value="0" disabled />
+        <div class="ch-sub">
+          <span>目前硬上限：<strong id="sucCapLbl" class="mono">30%</strong></span>
+          <span>滑到 0 立即停機</span>
+        </div>
+      </div>
+
+      <div class="ch-box locked">
+        <div class="ch-top">
+          <span><strong>電流通道</strong> <span class="mono" style="color:var(--muted); font-size:12px;">0x03 / 0x04</span></span>
+          <span class="pill lock mono">LOCKED 0%</span>
+        </div>
+        <div class="ch-sub">
+          <span>本網頁永久鎖死 <span class="mono">ALLOW_ELECTRIC = false</span></span>
+          <span>急停時亦會送出 0x00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsible safety caps -->
+    <details class="card">
+      <summary>
+        <span>4. 安全硬上限設定（預設 30%）</span>
+        <span style="color:var(--muted); font-weight:500;">展開調整 ▾</span>
+      </summary>
+      <div class="details-body">
+        <div class="ch-sub"><span>震動硬上限</span><span id="maxVibOut" class="mono">30%</span></div>
+        <input id="maxVibCap" class="vib" type="range" min="10" max="100" value="30" />
+
+        <div class="ch-sub"><span>吮吸硬上限</span><span id="maxSucOut" class="mono">30%</span></div>
+        <input id="maxSucCap" type="range" min="10" max="80" value="30" />
+
+        <div class="note">
+          調高硬上限後，即時滑桿與「死亡滿檔測試」才會允許超過 30%。建議留存餘量避免馬達長時間過熱。
+        </div>
+      </div>
+    </details>
+
+    <!-- Collapsible Diagnostics / TX Log -->
+    <details class="card">
+      <summary>
+        <span>5. 裝置診斷與 BLE 封包紀錄</span>
+        <span style="color:var(--muted); font-weight:500;">展開查看 ▾</span>
+      </summary>
+      <div class="details-body">
+        <div class="kv-grid mono">
+          <div class="kv-k">裝置名稱</div><div id="diagName" class="kv-v">—</div>
+          <div class="kv-k">Service</div><div id="diagSvc" class="kv-v">—</div>
+          <div class="kv-k">Write 特徵</div><div id="diagChar" class="kv-v">—</div>
+          <div class="kv-k">Write 模式</div><div id="diagMode" class="kv-v">—</div>
+        </div>
+        <div class="note">僅寫入 <span class="mono">0000ee03-...</span>，程式內硬擋 <span class="mono">ae00 / ae01 / ae02</span> OTA 通道。</div>
+        <div id="logBox" class="log-box mono">[就緒] 等待操作…</div>
+      </div>
+    </details>
+
+    <div class="note" style="text-align:center;">
+      需透過 <strong>HTTPS 網址</strong>（如 Netlify Drop / GitHub Pages）或 <span class="mono">localhost</span> 在 <strong>Android Chrome</strong> 開啟，才能使用 Web Bluetooth。<br />
+      iPhone 內建 Safari 不支援 Web Bluetooth（iOS 可改試 Bluefy 瀏覽器）。
+    </div>
+
+  </main>
+
+  <script>
+    (() => {
+      // --- Protocol constants (verified against 51enuxu/sosexy-ble-control & Lumenocturne/bobo-bridge) ---
+      const SERVICE_CANDIDATES = [
+        '0000ee01-0000-1000-8000-00805f9b34fb',
+        '0000ee00-0000-1000-8000-00805f9b34fb',
+      ];
+      const WRITE_CHAR_UUID = '0000ee03-0000-1000-8000-00805f9b34fb';
+      const NOTIFY_CHAR_UUID = '0000ee02-0000-1000-8000-00805f9b34fb';
+
+      const MOTOR_CODES = {
+        vibration: [0x01, 0x02],
+        suction: [0x07, 0x08],
+        electric: [0x03, 0x04],
+      };
+
+      // Hard safety lock: electric channel can NEVER be set above 0%.
+      const ALLOW_ELECTRIC = false;
+
+      const el = (id) => document.getElementById(id);
+      const envBanner = el('envBanner');
+      const statusDot = el('statusDot');
+      const statusText = el('statusText');
+      const connPill = el('connPill');
+      const pulseState = el('pulseState');
+      const modePill = el('modePill');
+
+      const btnConnect = el('btnConnect');
+      const btnDisconnect = el('btnDisconnect');
+      const btnPanic = el('btnPanic');
+      const optAcceptAll = el('optAcceptAll');
+      const optWakeLock = el('optWakeLock');
+      const optStopOnHide = el('optStopOnHide');
+
+      const vibSlider = el('vibSlider');
+      const sucSlider = el('sucSlider');
+      const vibVal = el('vibVal');
+      const sucVal = el('sucVal');
+      const vibCapLbl = el('vibCapLbl');
+      const sucCapLbl = el('sucCapLbl');
+      const maxVibCap = el('maxVibCap');
+      const maxSucCap = el('maxSucCap');
+      const maxVibOut = el('maxVibOut');
+      const maxSucOut = el('maxSucOut');
+
+      const diagName = el('diagName');
+      const diagSvc = el('diagSvc');
+      const diagChar = el('diagChar');
+      const diagMode = el('diagMode');
+      const logBox = el('logBox');
+      const pulseBtns = Array.from(document.querySelectorAll('[data-pulse]'));
+
+      // BLE State
+      let device = null;
+      let writeChar = null;
+      let notifyChar = null;
+      let useWriteWithoutResp = false;
+      let wakeLock = null;
+      let activeRunId = 0; // Incremented on panic/cancel to immediately abort active patterns
+      let writeQueue = Promise.resolve();
+      let lastSent = { vibration: -1, suction: -1 };
+      let lastSendTs = 0;
+      let throttleTimer = null;
+
+      function hex2(n) {
+        return n.toString(16).toUpperCase().padStart(2, '0');
+      }
+
+      function formatHex(bytes) {
+        return Array.from(bytes).map(hex2).join(' ');
+      }
+
+      function log(msg) {
+        const ts = new Date().toLocaleTimeString('zh-Hant', { hour12: false });
+        const line = `[${ts}] ${msg}`;
+        const prev = logBox.textContent === '[就緒] 等待操作…' ? [] : logBox.textContent.split('\n');
+        prev.unshift(line);
+        logBox.textContent = prev.slice(0, 40).join('\n');
+      }
+
+      function assertSafeUuid(uuid) {
+        const low = String(uuid || '').toLowerCase();
+        if (low.includes('ae00') || low.includes('ae01') || low.includes('ae02')) {
+          throw new Error(`安全攔截：拒絕寫入疑似 OTA 通道 ${uuid}`);
+        }
+        if (low !== WRITE_CHAR_UUID) {
+          throw new Error(`安全攔截：非預期的寫入 UUID (${uuid})`);
+        }
+      }
+
+      function buildCommand(motor, intensity) {
+        if (!MOTOR_CODES[motor]) throw new Error(`未知通道：${motor}`);
+        const lvl = Math.max(0, Math.min(100, Math.round(intensity)));
+        if (motor === 'electric' && lvl > 0 && !ALLOW_ELECTRIC) {
+          throw new Error('安全硬鎖：電流通道永久鎖死為 0%');
+        }
+        const [m1, m2] = MOTOR_CODES[motor];
+        return new Uint8Array([0x01, 0x01, 0x00, 0x02, 0x00, m1, 0x11, lvl, 0x00, m2, 0x11, 0x01]);
+      }
+
+      function setUiConnected(connected) {
+        btnConnect.disabled = connected;
+        btnDisconnect.disabled = !connected;
+        vibSlider.disabled = !connected;
+        sucSlider.disabled = !connected;
+        pulseBtns.forEach((b) => { b.disabled = !connected; });
+        statusDot.className = 'dot' + (connected ? ' on' : '');
+        statusText.textContent = connected ? `已連線：${device?.name || 'SOSEXY'}` : '未連線';
+        connPill.textContent = connected ? '已連線' : '離線';
+        connPill.className = 'pill mono' + (connected ? ' ok' : '');
+      }
+
+      function setSliderDisplays(vib, suc) {
+        const v = Math.round(vib);
+        const s = Math.round(suc);
+        vibSlider.value = String(v);
+        sucSlider.value = String(s);
+        vibVal.textContent = `${v}%`;
+        sucVal.textContent = `${s}%`;
+      }
+
+      function checkEnvironment() {
+        const isSecure = window.isSecureContext;
+        const hasBle = !!(navigator.bluetooth && typeof navigator.bluetooth.requestDevice === 'function');
+        if (!hasBle && !isSecure) {
+          envBanner.className = 'banner show err';
+          envBanner.innerHTML = '<strong>無法使用 Web Bluetooth：</strong>目前不是 HTTPS 加密網址（例如直接用 <span class="mono">file://</span> 開啟本機檔）。請拖到 <strong>Netlify Drop</strong> 或 <strong>GitHub Pages</strong> 用 HTTPS 開啟。';
+          btnConnect.disabled = true;
+        } else if (!hasBle) {
+          envBanner.className = 'banner show err';
+          envBanner.innerHTML = '<strong>此瀏覽器不支援 Web Bluetooth：</strong>請改用 <strong>Android 版 Chrome</strong>（iPhone 內建 Safari 不支援，可改用 Bluefy 瀏覽器）。';
+          btnConnect.disabled = true;
+        } else if (!isSecure) {
+          envBanner.className = 'banner show';
+          envBanner.innerHTML = '偵測到非安全上下文（非 HTTPS / localhost），藍牙連線可能被瀏覽器擋下。';
+        }
+      }
+
+      async function requestWakeLock() {
+        if (!optWakeLock.checked || !('wakeLock' in navigator)) return;
+        try {
+          if (wakeLock) await wakeLock.release();
+          wakeLock = await navigator.wakeLock.request('screen');
+          log('已啟用螢幕恆亮（Wake Lock）');
+        } catch (err) {
+          log(`螢幕恆亮不可用：${err.message}`);
+        }
+      }
+
+      async function releaseWakeLock() {
+        if (!wakeLock) return;
+        try { await wakeLock.release(); } catch (_) {}
+        wakeLock = null;
+      }
+
+      // Serialized GATT write queue to prevent "GATT operation already in progress"
+      function enqueueWrite(motor, intensity) {
+        const payload = buildCommand(motor, intensity);
+        writeQueue = writeQueue.then(async () => {
+          if (!writeChar || !device?.gatt?.connected) return;
+          assertSafeUuid(writeChar.uuid);
+          if (useWriteWithoutResp && typeof writeChar.writeValueWithoutResponse === 'function') {
+            await writeChar.writeValueWithoutResponse(payload);
+          } else if (typeof writeChar.writeValueWithResponse === 'function') {
+            await writeChar.writeValueWithResponse(payload);
+          } else {
+            await writeChar.writeValue(payload);
+          }
+          log(`TX ${motor.padEnd(9)} ${String(Math.round(intensity)).padStart(3)}% | ${formatHex(payload)}`);
+        }).catch((err) => {
+          log(`[寫入錯誤] ${err.message}`);
+        });
+        return writeQueue;
+      }
+
+      function sendChannels(vib, suc, force = false) {
+        const vCap = Number(maxVibCap.value);
+        const sCap = Number(maxSucCap.value);
+        const v = Math.max(0, Math.min(vCap, Math.round(vib)));
+        const s = Math.max(0, Math.min(sCap, Math.round(suc)));
+        setSliderDisplays(v, s);
+
+        if (!writeChar || !device?.gatt?.connected) return Promise.resolve();
+        const tasks = [];
+        if (force || v !== lastSent.vibration) {
+          lastSent.vibration = v;
+          tasks.push(enqueueWrite('vibration', v));
+        }
+        if (force || s !== lastSent.suction) {
+          lastSent.suction = s;
+          tasks.push(enqueueWrite('suction', s));
+        }
+        lastSendTs = performance.now();
+        return Promise.all(tasks);
+      }
+
+      async function stopAll(repeats = 3, reason = '急停歸零') {
+        activeRunId += 1; // Cancel any active pulse pattern immediately
+        if (throttleTimer) { clearTimeout(throttleTimer); throttleTimer = null; }
+        pulseState.textContent = '已歸零';
+        setSliderDisplays(0, 0);
+        lastSent = { vibration: 0, suction: 0 };
+
+        if (!writeChar || !device?.gatt?.connected) {
+          log(`[${reason}] 目前未連線，已重設滑桿為 0%`);
+          return;
+        }
+        log(`[${reason}] 連續 ${repeats} 次對三通道（震動／吮吸／電流）送出 0x00`);
+        for (let i = 0; i < repeats; i++) {
+          await enqueueWrite('vibration', 0);
+          await enqueueWrite('suction', 0);
+          await enqueueWrite('electric', 0);
+        }
+      }
+
+      function sleep(ms, runId) {
+        return new Promise((resolve) => {
+          const timer = setTimeout(() => resolve(activeRunId === runId), ms);
+          if (activeRunId !== runId) { clearTimeout(timer); resolve(false); }
+        });
+      }
+
+      async function runPattern(name) {
+        if (!writeChar || !device?.gatt?.connected) return;
+        const runId = ++activeRunId;
+        const vCap = Number(maxVibCap.value);
+        const sCap = Number(maxSucCap.value);
+
+        const step = async (v, s, ms) => {
+          if (activeRunId !== runId) return false;
+          await sendChannels(v, s, true);
+          return sleep(ms, runId);
+        };
+
+        try {
+          if (name === 'vib-safe') {
+            pulseState.textContent = '震動 15%';
+            if (await step(Math.min(15, vCap), 0, 1500)) await stopAll(2, '測試完成自動歸零');
+          } else if (name === 'suc-safe') {
+            pulseState.textContent = '吮吸 15%';
+            if (await step(0, Math.min(15, sCap), 1500)) await stopAll(2, '測試完成自動歸零');
+          } else if (name === 'hit') {
+            pulseState.textContent = '受擊爆發';
+            const ok = await step(Math.min(65, vCap), Math.min(35, sCap), 450);
+            if (ok) await stopAll(2, '受擊脈衝結束');
+          } else if (name === 'heartbeat') {
+            pulseState.textContent = '殘血心跳';
+            for (let i = 0; i < 3; i++) {
+              if (!(await step(Math.min(55, vCap), 0, 140))) return;
+              if (!(await step(Math.min(10, vCap), 0, 110))) return;
+              if (!(await step(Math.min(55, vCap), 0, 150))) return;
+              if (!(await step(0, 0, 560))) return;
+            }
+            await stopAll(2, '心跳預覽結束');
+          } else if (name === 'death-preview') {
+            pulseState.textContent = `滿檔測試 (${vCap}%)`;
+            if (await step(vCap, Math.min(55, sCap), 4000)) await stopAll(2, '4 秒保護自動歸零');
+          }
+        } finally {
+          if (activeRunId === runId) pulseState.textContent = '待機';
+        }
+      }
+
+      async function connect() {
+        try {
+          btnConnect.disabled = true;
+          statusDot.className = 'dot warn';
+          statusText.textContent = '等待選取裝置…';
+
+          const opts = optAcceptAll.checked
+            ? { acceptAllDevices: true, optionalServices: SERVICE_CANDIDATES }
+            : { filters: [{ namePrefix: 'SOSEXY' }], optionalServices: SERVICE_CANDIDATES };
+
+          log(`呼叫 requestDevice (${optAcceptAll.checked ? 'acceptAllDevices' : 'namePrefix=SOSEXY'})…`);
+          device = await navigator.bluetooth.requestDevice(opts);
+          device.removeEventListener('gattserverdisconnected', onDisconnected);
+          device.addEventListener('gattserverdisconnected', onDisconnected);
+
+          diagName.textContent = device.name || '(無名稱)';
+          statusText.textContent = `連線 GATT 中…`;
+          const server = await device.gatt.connect();
+
+          // Locate known service (ee01 preferred, then ee00 fallback)
+          let matchedSvc = null;
+          for (const svcUuid of SERVICE_CANDIDATES) {
+            try {
+              matchedSvc = await server.getPrimaryService(svcUuid);
+              log(`找到 Service: ${svcUuid}`);
+              break;
+            } catch (_) {
+              log(`未找到 Service ${svcUuid.slice(0, 8)}，嘗試下一個…`);
+            }
+          }
+
+          if (!matchedSvc) {
+            throw new Error('找不到 ee01 / ee00 主服務。此硬體可能為不同批次或韌體，已安全中止（未寫入任何資料）。');
+          }
+
+          diagSvc.textContent = matchedSvc.uuid;
+          writeChar = await matchedSvc.getCharacteristic(WRITE_CHAR_UUID);
+          assertSafeUuid(writeChar.uuid);
+
+          const p = writeChar.properties;
+          useWriteWithoutResp = !!p.writeWithoutResponse;
+          const propList = [
+            p.read && 'read',
+            p.write && 'write',
+            p.writeWithoutResponse && 'writeWithoutResponse',
+            p.notify && 'notify',
+          ].filter(Boolean).join(', ');
+
+          diagChar.textContent = writeChar.uuid;
+          diagMode.textContent = `${useWriteWithoutResp ? 'withoutResponse (低延遲)' : 'withResponse'} [${propList}]`;
+          modePill.textContent = useWriteWithoutResp ? 'ee03 fast' : 'ee03 resp';
+
+          // Optional notify channel (non-fatal if absent)
+          try {
+            notifyChar = await matchedSvc.getCharacteristic(NOTIFY_CHAR_UUID);
+            await notifyChar.startNotifications();
+            notifyChar.addEventListener('characteristicvaluechanged', (ev) => {
+              const dv = ev.target.value;
+              const arr = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+              log(`RX ee02 | ${formatHex(arr)}`);
+            });
+            log('已訂閱 ee02 通知回傳');
+          } catch (_) {
+            log('未訂閱 ee02 通知（不影響控制）');
+          }
+
+          setUiConnected(true);
+          await requestWakeLock();
+          await stopAll(2, '連線初始化歸零');
+          log('連線就緒！請先按「震動 15%」驗證反應。');
+        } catch (err) {
+          log(`[連線失敗] ${err.message}`);
+          if (device?.gatt?.connected) {
+            try { device.gatt.disconnect(); } catch (_) {}
+          }
+          cleanupRefs();
+          statusDot.className = 'dot err';
+          statusText.textContent = '連線失敗';
+          btnConnect.disabled = false;
+        }
+      }
+
+      function cleanupRefs() {
+        writeChar = null;
+        notifyChar = null;
+        lastSent = { vibration: -1, suction: -1 };
+        setUiConnected(false);
+        setSliderDisplays(0, 0);
+        pulseState.textContent = '待機';
+      }
+
+      function onDisconnected() {
+        activeRunId += 1;
+        releaseWakeLock();
+        log('[藍牙已斷線]');
+        cleanupRefs();
+      }
+
+      async function disconnect() {
+        if (!device) return;
+        try {
+          if (device.gatt?.connected) {
+            await stopAll(2, '斷線前安全歸零');
+            device.gatt.disconnect();
+          }
+        } catch (err) {
+          log(`[斷線警告] ${err.message}`);
+        } finally {
+          releaseWakeLock();
+          cleanupRefs();
+        }
+      }
+
+      // Throttled slider handler (max ~15 Hz, immediate send for 0!)
+      function handleSliderInput() {
+        activeRunId += 1;
+        pulseState.textContent = '手動滑桿';
+        const v = Number(vibSlider.value);
+        const s = Number(sucSlider.value);
+        vibVal.textContent = `${v}%`;
+        sucVal.textContent = `${s}%`;
+
+        const now = performance.now();
+        const droppingToZero = (v === 0 && lastSent.vibration > 0) || (s === 0 && lastSent.suction > 0);
+        if ((v === 0 && s === 0) || droppingToZero) {
+          if (throttleTimer) { clearTimeout(throttleTimer); throttleTimer = null; }
+          sendChannels(v, s, true);
+          return;
+        }
+        const wait = Math.max(0, 65 - (now - lastSendTs));
+        if (wait === 0) {
+          sendChannels(v, s, false);
+        } else if (!throttleTimer) {
+          throttleTimer = setTimeout(() => {
+            throttleTimer = null;
+            sendChannels(Number(vibSlider.value), Number(sucSlider.value), false);
+          }, wait);
+        }
+      }
+
+      function syncCaps() {
+        const vCap = Number(maxVibCap.value);
+        const sCap = Number(maxSucCap.value);
+        maxVibOut.textContent = `${vCap}%`;
+        maxSucOut.textContent = `${sCap}%`;
+        vibCapLbl.textContent = `${vCap}%`;
+        sucCapLbl.textContent = `${sCap}%`;
+        vibSlider.max = String(vCap);
+        sucSlider.max = String(sCap);
+        if (Number(vibSlider.value) > vCap) {
+          vibSlider.value = String(vCap);
+          vibVal.textContent = `${vCap}%`;
+          if (device?.gatt?.connected) sendChannels(vCap, Number(sucSlider.value), false);
+        }
+        if (Number(sucSlider.value) > sCap) {
+          sucSlider.value = String(sCap);
+          sucVal.textContent = `${sCap}%`;
+          if (device?.gatt?.connected) sendChannels(Number(vibSlider.value), sCap, false);
+        }
+      }
+
+      // Event wiring
+      btnConnect.addEventListener('click', connect);
+      btnDisconnect.addEventListener('click', disconnect);
+      btnPanic.addEventListener('click', () => stopAll(3, '手動急停按鈕'));
+
+      vibSlider.addEventListener('input', handleSliderInput);
+      sucSlider.addEventListener('input', handleSliderInput);
+      maxVibCap.addEventListener('input', syncCaps);
+      maxSucCap.addEventListener('input', syncCaps);
+
+      pulseBtns.forEach((btn) => {
+        btn.addEventListener('click', () => runPattern(btn.dataset.pulse));
+      });
+
+      optWakeLock.addEventListener('change', () => {
+        if (optWakeLock.checked && device?.gatt?.connected) requestWakeLock();
+        else releaseWakeLock();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && optStopOnHide.checked && device?.gatt?.connected) {
+          stopAll(2, '切到背景自動歸零');
+        } else if (!document.hidden && optWakeLock.checked && device?.gatt?.connected) {
+          requestWakeLock();
+        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        if (device?.gatt?.connected) stopAll(2, '關閉頁面自動歸零');
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'F12') { e.preventDefault(); stopAll(3, 'F12 急停'); }
+      });
+
+      checkEnvironment();
+      syncCaps();
+    })();
+  </script>
+</body>
+</html>
